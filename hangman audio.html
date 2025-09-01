@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hangman with Audio</title>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#fafafa;margin:0;padding:20px;color:#111;text-align:center}
+  h1{margin:10px 0}
+  #word{font-size:28px;letter-spacing:8px;margin:20px 0}
+  #letters{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:20px 0}
+  button{padding:10px 14px;font-size:16px;border:1px solid #ddd;border-radius:6px;cursor:pointer;background:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  #msg{font-size:20px;margin-top:20px}
+  canvas{margin:20px auto;display:block;background:#fff;border:1px solid #ccc;border-radius:8px}
+  #controls{margin:20px 0;display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+</style>
+</head>
+<body>
+
+<h1>🇫🇷 Hangman – Audio Practice</h1>
+<canvas id="hangman" width="200" height="200"></canvas>
+<div id="word"></div>
+<div id="letters"></div>
+<div id="msg"></div>
+
+<div id="controls">
+  <button onclick="speakHint()">🔊 Hear hint (EN)</button>
+  <button onclick="speakWord()">🔊 Hear word (FR)</button>
+  <button onclick="startRecognition()">🎙️ Speak a letter</button>
+  <button onclick="start()">🔄 Restart</button>
+</div>
+
+<script>
+/* ========= WORD LIST ========= */
+const WORDS = [
+  {fr:"bonjour", en:"hello"},
+  {fr:"fromage", en:"cheese"},
+  {fr:"voiture", en:"car"},
+  {fr:"chat", en:"cat"},
+  {fr:"maison", en:"house"},
+  {fr:"merci", en:"thank you"}
+];
+
+let chosen, hidden, mistakes, maxMistakes=6, currentHint;
+
+/* ========= GAME ========= */
+function start(){
+  const q = WORDS[Math.floor(Math.random()*WORDS.length)];
+  chosen = q.fr.toUpperCase();
+  hidden = Array(chosen.length).fill("_");
+  mistakes = 0;
+  currentHint = q.en;
+  document.getElementById("msg").textContent="Hint available!";
+  renderWord();
+  renderLetters();
+  draw();
+}
+
+function renderWord(){
+  document.getElementById("word").textContent = hidden.join(" ");
+}
+
+function renderLetters(){
+  const A="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const box=document.getElementById("letters");
+  box.innerHTML="";
+  for(let ch of A){
+    const b=document.createElement("button");
+    b.textContent=ch;
+    b.onclick=()=>guess(ch,b);
+    box.appendChild(b);
+  }
+}
+
+function guess(ch,btn){
+  if(btn) btn.disabled=true;
+  let good=false;
+  for(let i=0;i<chosen.length;i++){
+    if(chosen[i]===ch){ hidden[i]=ch; good=true; }
+  }
+  if(!good){ mistakes++; }
+  renderWord(); draw();
+  checkEnd();
+}
+
+function checkEnd(){
+  if(!hidden.includes("_")){
+    document.getElementById("msg").textContent="🎉 Correct! The word was "+chosen;
+    disableAll();
+  }else if(mistakes>=maxMistakes){
+    document.getElementById("msg").textContent="💀 You lost! The word was "+chosen;
+    disableAll();
+  }
+}
+
+function disableAll(){
+  document.querySelectorAll("#letters button").forEach(b=>b.disabled=true);
+}
+
+/* ========= DRAW ========= */
+function draw(){
+  const ctx=document.getElementById("hangman").getContext("2d");
+  ctx.clearRect(0,0,200,200);
+  ctx.lineWidth=3;
+  ctx.strokeStyle="#111";
+  // gallows
+  ctx.beginPath();
+  ctx.moveTo(10,190); ctx.lineTo(190,190);
+  ctx.moveTo(40,190); ctx.lineTo(40,20);
+  ctx.lineTo(120,20); ctx.lineTo(120,40); ctx.stroke();
+  // man
+  if(mistakes>0){ ctx.beginPath(); ctx.arc(120,55,15,0,Math.PI*2); ctx.stroke(); } // head
+  if(mistakes>1){ ctx.beginPath(); ctx.moveTo(120,70); ctx.lineTo(120,120); ctx.stroke(); } // body
+  if(mistakes>2){ ctx.beginPath(); ctx.moveTo(120,80); ctx.lineTo(100,100); ctx.stroke(); } // left arm
+  if(mistakes>3){ ctx.beginPath(); ctx.moveTo(120,80); ctx.lineTo(140,100); ctx.stroke(); } // right arm
+  if(mistakes>4){ ctx.beginPath(); ctx.moveTo(120,120); ctx.lineTo(100,150); ctx.stroke(); } // left leg
+  if(mistakes>5){ ctx.beginPath(); ctx.moveTo(120,120); ctx.lineTo(140,150); ctx.stroke(); } // right leg
+}
+
+/* ========= AUDIO ========= */
+function speakHint(){
+  const u=new SpeechSynthesisUtterance(currentHint);
+  u.lang="en-US"; speechSynthesis.speak(u);
+}
+function speakWord(){
+  const u=new SpeechSynthesisUtterance(chosen.toLowerCase());
+  u.lang="fr-FR"; speechSynthesis.speak(u);
+}
+
+/* ========= SPEECH RECOGNITION ========= */
+function startRecognition(){
+  if(!("webkitSpeechRecognition" in window)){
+    alert("SpeechRecognition not supported in this browser.");
+    return;
+  }
+  const rec = new webkitSpeechRecognition();
+  rec.lang="fr-FR";
+  rec.interimResults=false; rec.maxAlternatives=1;
+  rec.onresult=(e)=>{
+    let said=e.results[0][0].transcript.toUpperCase().trim();
+    let ch=said[0];
+    if(ch>="A" && ch<="Z"){
+      const btn=[...document.querySelectorAll("#letters button")].find(b=>b.textContent===ch);
+      if(btn && !btn.disabled) guess(ch,btn);
+      else document.getElementById("msg").textContent="Letter "+ch+" already used.";
+    }else{
+      document.getElementById("msg").textContent="Heard: "+said+" (not a letter)";
+    }
+  };
+  rec.start();
+}
+
+start();
+</script>
+</body>
+</html>
